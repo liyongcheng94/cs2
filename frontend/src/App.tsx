@@ -22,7 +22,7 @@ import { apiGet, apiPost, apiPut } from "./api/client";
 import { LongTermTrends } from "./components/LongTermTrends";
 import { GoReportPage } from "./components/GoReportPage";
 import { CoachChat } from "./components/CoachChat";
-import { SeasonTrends, RivalsCard } from "./components/SeasonTrends";
+import { SeasonTrends } from "./components/SeasonTrends";
 import { WanmeiLogin } from "./components/WanmeiLogin";
 import { MatchDetailModal } from "./components/MatchDetailModal";
 import { LearnPage } from "./components/LearnPage";
@@ -159,7 +159,6 @@ function OverviewPage() {
           </span>
         </Card>
       )}
-      <RivalsCard />
     </Space>
   );
 }
