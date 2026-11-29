@@ -142,3 +142,84 @@ def test_render_markdown_full_shape_guard():
     analysis = FourDimAnalysis(match_id="PVP@E", meta=AnalysisMeta(parser="awpy 3.3.0"))
     md = render_markdown(review, analysis)
     assert "无明显失误" in md and "（无）" in md
+
+
+def test_weak_utility_generate_keywords():
+    """
+    Given 地图中文名和弱项维度列表
+    When  generate_keywords
+    Then  生成 B 站检索关键词（含地图英文名+道具类型）
+    """
+    from app.services.weak_utility import generate_keywords
+
+    kws = generate_keywords("荒漠迷城", ["道具能力"])
+    assert len(kws) >= 2
+    assert any("Mirage" in k for k in kws)
+    assert any("烟雾弹" in k or "闪光弹" in k for k in kws)
+
+    kws2 = generate_keywords("炙热沙城Ⅱ", ["瞄准能力"])
+    assert any("Dust2" in k for k in kws2)
+
+
+def test_weekly_voice_strip_markdown():
+    """
+    Given 含 Markdown 标记的周报文本
+    When  _strip_markdown
+    Then  剥离标题/粗体/代码/链接标记，保留纯文本
+    """
+    from app.services.weekly_voice import _strip_markdown
+
+    md = "# 标题\n## 子标题\n- **粗体**项\n`code`\n[链接](url)\n> 引用"
+    out = _strip_markdown(md)
+    assert "#" not in out
+    assert "**" not in out
+    assert "`" not in out
+    assert "• " in out  # 列表符号保留
+    assert "标题" in out
+
+
+def test_weak_utility_detect_no_weakness():
+    """Given 无弱项 When detect_weak_utility Then 返回空列表。"""
+    from app.services.weak_utility import detect_weak_utility
+
+    assert detect_weak_utility({"players": {}, "averages": {}}, threshold=15) == []
+
+
+def test_weekly_voice_strip_edge_cases():
+    """Given 边界输入 When _strip_markdown Then 不崩溃。"""
+    from app.services.weekly_voice import _strip_markdown
+
+    assert _strip_markdown("") == ""
+    assert "code" in _strip_markdown("```code```")
+    assert "纯文本" in _strip_markdown("纯文本")
+
+
+def test_rivals_endpoint_empty(client):
+    """
+    Given 无已分析对局
+    When  GET /api/matches/rivals
+    Then  返回空列表
+    """
+    resp = client.get("/api/matches/rivals")
+    assert resp.status_code == 200
+    assert isinstance(resp.json(), list)
+
+
+def test_detail_v1_requires_match(client):
+    """
+    Given 不存在的对局
+    When  GET detail-v1
+    Then  404
+    """
+    resp = client.get("/api/matches/99999/detail-v1")
+    assert resp.status_code == 404
+
+
+def test_report_md_requires_match(client):
+    """
+    Given 不存在的对局
+    When  GET report-md
+    Then  404
+    """
+    resp = client.get("/api/matches/99999/report-md")
+    assert resp.status_code == 404

@@ -584,3 +584,43 @@ def test_extract_round_replay_invalid_round():
 
     replay = extract_round_replay(str(demo), round_num=99, sample_interval=64)
     assert replay["frames"] == []
+
+
+def test_round_replay_with_mocks(monkeypatch):
+    """
+    Given MockTransport 版 awpy Demo
+    When  extract_round_replay
+    Then  返回完整回放数据结构（frames/kills/grenades/bomb），不依赖真实 demo
+    """
+    from unittest.mock import MagicMock, patch
+
+    import polars as pl
+
+    from app.services.round_replay import extract_round_replay
+
+    mock_demo = MagicMock()
+    mock_demo.header = {"map_name": "de_mirage"}
+    mock_demo.rounds = pl.DataFrame([
+        {"round_num": 1, "start_tick": 0, "official_end_tick": 1000, "winner_side": "ct"},
+    ])
+    mock_demo.ticks = pl.DataFrame([
+        {"tick": 0, "steamid": 111, "name": "P1", "x": 100.0, "y": 200.0, "z": 0.0, "side": "ct", "hp": 100, "weapon_name": "m4a1"},
+        {"tick": 64, "steamid": 111, "name": "P1", "x": 110.0, "y": 210.0, "z": 0.0, "side": "ct", "hp": 90, "weapon_name": "m4a1"},
+        {"tick": 0, "steamid": 222, "name": "P2", "x": 300.0, "y": 400.0, "z": 0.0, "side": "t", "hp": 100, "weapon_name": "ak47"},
+    ])
+    mock_demo.kills = pl.DataFrame([
+        {"tick": 500, "attacker_name": "P1", "victim_name": "P2", "weapon": "m4a1", "headshot": True,
+         "attacker_x": 105.0, "attacker_y": 205.0, "victim_x": 300.0, "victim_y": 400.0},
+    ])
+    mock_demo.grenades = pl.DataFrame([
+        {"start_tick": 100, "type": "smoke", "thrower_name": "P1", "x": 150.0, "y": 250.0},
+    ])
+    mock_demo.bomb = None
+
+    with patch("awpy.Demo", return_value=mock_demo):
+        out = extract_round_replay("fake.dem", round_num=1)
+
+    assert out["round_num"] == 1
+    assert len(out["frames"]) >= 1
+    assert out["kills"][0]["weapon"] == "m4a1"
+    assert out["grenades"][0]["type"] == "smoke"
