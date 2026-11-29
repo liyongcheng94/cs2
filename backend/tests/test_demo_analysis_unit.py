@@ -1,5 +1,9 @@
+import pytest
+
 """四维分析引擎纯函数单测（合成 polars 帧，不依赖真实 demo）。"""
 from types import SimpleNamespace
+
+from pathlib import Path
 
 import polars as pl
 
@@ -475,7 +479,8 @@ def test_analyze_rivals_aggregation():
         {"attacker_steamid": b_, "victim_steamid": me, "attacker_name": "B", "victim_name": "我"},
         {"attacker_steamid": me, "victim_steamid": me, "attacker_name": "我", "victim_name": "我"},  # 自雷排除
     ]
-    import polars as pl
+    from pathlib import Path
+
 
     kills = pl.DataFrame(rows)
     out = analyze_rivals(kills, sid)
@@ -496,7 +501,8 @@ def test_detect_turnpoints_picks_momentum_swings():
     # 模拟：T 领先→CT 反超→T 再追→CT 收尾
     from app.services.demo_analysis import detect_turnpoints
 
-    import polars as pl
+    from pathlib import Path
+
 
     from app.services.demo_analysis import detect_turnpoints
 
@@ -538,3 +544,43 @@ def test_detect_turnpoints_cap_at_three():
     ])
     out = detect_turnpoints(rounds, kills, max_turnpoints=3)
     assert len(out) <= 3
+
+
+def test_extract_round_replay():
+    """
+    Given 真实 demo + 目标回合号
+    When  extract_round_replay
+    Then  返回逐 tick 采样帧（10 名玩家 x/y/z/side/hp/weapon + 击杀/投掷/爆炸事件标记）
+    """
+    from pathlib import Path
+
+    from app.services.round_replay import extract_round_replay
+
+    demo = Path(__file__).resolve().parents[2] / "data" / "demos" / "9215177922805569036_0.dem"
+    if not demo.exists():
+        import pytest
+
+        pytest.skip("本地无真实 demo")
+
+    replay = extract_round_replay(str(demo), round_num=1, sample_interval=64)
+    assert replay["round_num"] == 1
+    assert replay["map"] == "de_mirage"
+    assert len(replay["frames"]) > 10  # 逐 tick 帧
+    assert len(replay["frames"][0]["players"]) == 10  # 10 人
+    assert "kills" in replay and "grenades" in replay and "bomb" in replay
+
+
+def test_extract_round_replay_invalid_round():
+    """
+    Given 不存在的回合号
+    When  extract_round_replay
+    Then  返回空 frames（前端显示"回合不存在"）
+    """
+    from app.services.round_replay import extract_round_replay
+
+    demo = Path(__file__).resolve().parents[2] / "data" / "demos" / "9215177922805569036_0.dem"
+    if not demo.exists():
+        pytest.skip("本地无真实 demo")
+
+    replay = extract_round_replay(str(demo), round_num=99, sample_interval=64)
+    assert replay["frames"] == []
