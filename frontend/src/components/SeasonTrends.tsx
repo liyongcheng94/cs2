@@ -1,9 +1,7 @@
 // 赛季总览：rating 趋势折线 + 核心指标卡 + 热图地图
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
-import { useQuery } from "@tanstack/react-query";
-import { Card, Col, Row, Statistic, Space, Table, Tag } from "antd";
-import { apiGet } from "../api/client";
+import { Card, Col, Row, Statistic, Space, Tag } from "antd";
 
 export function SeasonTrends({ data }: { data: Record<string, any> }) {
   const ref = useRef<HTMLDivElement>(null);
