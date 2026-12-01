@@ -54,8 +54,8 @@ export function UtilityScatter({ analysis, mapEn }: { analysis: FourDimAnalysisS
 
       chart.setOption({
                 legend: { bottom: 0, textStyle: { color: "#ccc", fontSize: 11 } },
-        xAxis: { type: "value", min: 0, max: meta.width, show: false },
-        yAxis: { type: "value", min: 0, max: meta.height, show: false, inverse: true },
+        xAxis: { type: "value", min: 0, max: meta.width, show: false, splitLine: { show: false } },
+        yAxis: { type: "value", min: 0, max: meta.height, show: false, inverse: true, splitLine: { show: false } },
         graphic: [
           {
             type: "image",

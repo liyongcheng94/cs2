@@ -71,8 +71,8 @@ export function DeathScatter({ analysis, mapEn }: { analysis: FourDimAnalysisSha
 
       chart.setOption({
                 tooltip: { show: false },
-        xAxis: { type: "value", min: 0, max: meta.width, show: false },
-        yAxis: { type: "value", min: 0, max: meta.height, show: false, inverse: true },
+        xAxis: { type: "value", min: 0, max: meta.width, show: false, splitLine: { show: false } },
+        yAxis: { type: "value", min: 0, max: meta.height, show: false, inverse: true, splitLine: { show: false } },
         graphic: [
           {
             type: "image",
