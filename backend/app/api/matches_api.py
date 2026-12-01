@@ -99,7 +99,18 @@ def rivals_summary(session: SessionDep, top: int = 8) -> list[dict]:
             agg_row["they_killed_me"] += int(rival.get("they_killed_me") or 0)
             agg_row["i_killed_them"] += int(rival.get("i_killed_them") or 0)
             agg_row["encounters"] += 1
-    return sorted(agg.values(), key=lambda x: -(x["they_killed_me"] + x["i_killed_them"]))[:8]
+    ranked = sorted(agg.values(), key=lambda x: -(x["they_killed_me"] + x["i_killed_them"]))
+    return ranked[:max(1, top)]
+
+
+def raw_dict(raw) -> dict:
+    """raw 统一为 dict：赛季回填（2026-11-30 裸 SQL）落库为 JSON 字符串，ORM 插入为 dict。"""
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+    return raw or {}
 
 
 @router.get("")
@@ -109,7 +120,7 @@ def list_matches(session: SessionDep, user: CurrentUser) -> list[dict]:
     def _scores(m: Match) -> tuple[int, int]:
         """（我方分, 敌方分）：score1/score2 是队1/队2 的分，我方队伍号在 raw.team；
         legacy 无 team 时用 win+比分推断。"""
-        team = (m.raw or {}).get("team")
+        team = raw_dict(m.raw).get("team")
         if team in (1, "1"):
             return m.score1, m.score2
         if team in (2, "2"):
@@ -126,7 +137,7 @@ def list_matches(session: SessionDep, user: CurrentUser) -> list[dict]:
             "my_score": _scores(m)[0],
             "opponent_score": _scores(m)[1],
             "win": m.win,
-            "draw": (m.raw or {}).get("winTeam") == -1,  # 平局口径实测：winTeam=-1（2026-11-23）
+            "draw": raw_dict(m.raw).get("winTeam") == -1,  # 平局口径实测：winTeam=-1（2026-11-23）
             "map_en": MAP_NAME_EN.get(m.map_name, ""),
             "mode": m.mode,
             "played_at": m.played_at.isoformat() if m.played_at else None,
@@ -240,12 +251,12 @@ def get_match(match_id: int, session: SessionDep, user: CurrentUser) -> dict:
             "map_name": match.map_name,
             "score1": match.score1,
             "score2": match.score2,
-            "draw": (match.raw or {}).get("winTeam") == -1,
+            "draw": raw_dict(match.raw).get("winTeam") == -1,
             "win": match.win,
             "mode": match.mode,
             "played_at": match.played_at.isoformat() if match.played_at else None,
             "demo_status": match.demo_status,
-            "player_id": (match.raw or {}).get("playerId"),
+            "player_id": raw_dict(match.raw).get("playerId"),
         },
         "stat": stat.model_dump(exclude={"raw"}) if stat else None,
         "analysis": analysis.payload if analysis else None,
