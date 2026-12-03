@@ -76,6 +76,30 @@ def test_create_run_and_stream(client, monkeypatch, tmp_path):
     monkeypatch.setattr(broadcast_render, "build_clip_frames", fake_build)
     monkeypatch.setattr(broadcast_render, "encode_video", fake_encode)
 
+    # handler 内部会真正构造 awpy Demo → 换成最小 mock
+    import polars as pl
+
+    def _mock_demo():
+        d = type("D", (), {})()
+        d.header = {"map_name": "de_mirage"}
+        d.rounds = pl.DataFrame([
+            {"round_num": 3, "start_tick": 0, "official_end_tick": 256, "winner_side": "ct"},
+        ])
+        d.ticks = lambda: pl.DataFrame([
+            {"tick": t, "steamid": 111, "X": 100.0, "Y": 200.0, "Z": 0.0,
+             "health": 100, "team_num": 3}
+            for t in (0, 64, 128, 192, 256)
+        ])
+        d.players = pl.DataFrame([
+            {"steamid": 111, "name": "甲", "side": "ct"},
+        ])
+        d.kills = pl.DataFrame(schema={"tick": pl.Int64})
+        d.grenades = pl.DataFrame(schema={"start_tick": pl.Int64})
+        d.bomb = None
+        return d
+
+    monkeypatch.setattr("awpy.Demo", lambda path: _mock_demo())
+
     mid = _mk_match(client)
     (tmp_path / "demos").mkdir(exist_ok=True)
     (tmp_path / "demos" / "111_0.dem").write_bytes(b"fake")

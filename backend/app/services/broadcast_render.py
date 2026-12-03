@@ -147,12 +147,17 @@ def encode_video(frames_dir: Path, out_path: Path, fps: int = 10) -> Path:
 
 
 def _load_radar_meta(map_name: str) -> tuple[dict, Path | None]:
-    """从 frontend/public/radar 读投影 meta 与底图（demo 场次缺图返回 None 底图）。"""
+    """读雷达投影 meta 与底图；候选根：backend/app/data/radars（容器内打包）→ frontend/public/radar。"""
     import json
+
+    from pathlib import Path as _P
 
     from ..config import get_project_root
 
-    base = get_project_root() / "frontend" / "public" / "radar"
+    # 1) app 包内打包资产（容器内 /app/app/data/radars）；2) 仓库 frontend/public（本地 dev）
+    base = _P(__file__).resolve().parent.parent / "data" / "radars"
+    if not (base / "map_data.json").exists():
+        base = get_project_root() / "frontend" / "public" / "radar"
     meta_path = base / "map_data.json"
     if not meta_path.exists():
         return {}, None

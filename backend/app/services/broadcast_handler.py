@@ -57,14 +57,20 @@ async def broadcast_handler(task: Task, session_factory_fn: Callable[[], Session
         raise ValueError(f"无雷达投影数据：{map_name}")
 
     out_dir = get_data_dir() / "videos" / f"{match_pk}_frames"
-    async with RENDER_SEMAPHORE:
-        n_frames = await asyncio.to_thread(
-            build_clip_frames, dem, steam_id, picks, radar_png, meta, out_dir
-        )
-        if n_frames == 0:
+
+    def _render_all() -> tuple[int, Path]:
+        from awpy import Demo
+
+        demo = Demo(path=str(dem))
+        n = build_clip_frames(demo, steam_id, picks, radar_png, meta, out_dir)
+        if n == 0:
             raise ValueError("渲染 0 帧（回合数据缺失）")
         out = video_path(match_pk)
-        await asyncio.to_thread(encode_video, out_dir, out)
+        encode_video(out_dir, out)
+        return n, out
+
+    async with RENDER_SEMAPHORE:
+        n_frames, out = await asyncio.to_thread(_render_all)
 
     logger.info(f"[导播剪辑] matchPk={match_pk} rounds={len(picks)} frames={n_frames} video={out.name}")
     return {"video": str(out), "picks": picks, "frames": n_frames}

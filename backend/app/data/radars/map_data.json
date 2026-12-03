@@ -1,0 +1,65 @@
+{
+  "de_mirage": {
+    "pos_x": -3240.0,
+    "pos_y": 1730.5,
+    "rotate": 0.0,
+    "scale": 5.02,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  },
+  "de_dust2": {
+    "pos_x": -2470.0,
+    "pos_y": 3250.6,
+    "rotate": 0.0,
+    "scale": 4.4,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  },
+  "de_inferno": {
+    "pos_x": -2090.0,
+    "pos_y": 3877.8,
+    "rotate": 0.0,
+    "scale": 4.91,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  },
+  "de_nuke": {
+    "pos_x": -3290.0,
+    "pos_y": 1157.5,
+    "rotate": 0.0,
+    "scale": 6.98,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  },
+  "de_ancient": {
+    "pos_x": -2590.0,
+    "pos_y": 2856.0,
+    "rotate": 0.0,
+    "scale": 5.25,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  },
+  "de_anubis": {
+    "pos_x": -2830.0,
+    "pos_y": 2332.2,
+    "rotate": 0.0,
+    "scale": 4.26,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  },
+  "de_vertigo": {
+    "pos_x": -3890.0,
+    "pos_y": 1279.0,
+    "rotate": 0.0,
+    "scale": 4.96,
+    "zoom": 0.0,
+    "width": 1024,
+    "height": 1024
+  }
+}
