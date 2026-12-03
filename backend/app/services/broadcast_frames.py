@@ -95,11 +95,7 @@ def render_frame(bg: Image.Image, meta: dict, state: dict, my_steamid: str | Non
         draw.text((feed_x + 8, y), line[:34], fill=(210, 210, 215), font=font)
         y += 22
 
-    # 底部经济条
+    # 底部信息条（真实经济数据 awpy ticks 不提供，v1 显示回合信息不造假）
     draw.rectangle([0, CANVAS_H - ECON_H, CANVAS_W, CANVAS_H], fill=COLOR_STRIP)
-    t_money = sum(int(p.get("money") or 0) for p in state.get("players", []) if p.get("team") == "T")
-    ct_money = sum(int(p.get("money") or 0) for p in state.get("players", []) if p.get("team") == "CT")
-    draw.text((16, CANVAS_H - ECON_H + 11), f"T ${t_money}", fill=COLOR_T, font=font)
-    tw = draw.textlength(f"T ${t_money}", font=font)
-    draw.text((16 + tw + 24, CANVAS_H - ECON_H + 11), f"CT ${ct_money}", fill=COLOR_CT, font=font)
+    draw.text((16, CANVAS_H - ECON_H + 11), f"回合 {state.get('round_no', 0)}", fill=(200, 200, 205), font=font)
     return img
