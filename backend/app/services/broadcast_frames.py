@@ -1,0 +1,105 @@
+"""导播剪辑：帧渲染器（纯函数层，PIL）。
+
+布局（1280x720）：
+- 顶部 56px 比分条（回合计 + T/CT 比分）
+- 左侧 1024x1024 雷达区（底图由调用方传入，SimpleRadar 或纯色测试底图）
+- 右侧击杀滚动条（最近击杀，爆头标记）
+- 底部经济条（双方 money 求和）
+
+投影：与 DeathScatter 同源（x_px=(x-pos_x)/scale 缩放到雷达区，y 翻转）。
+颜色：T 橙 (255,140,0) / CT 蓝 (70,130,255) / 阵亡灰叉 (120,120,120) / 我金框 (255,215,0)。
+"""
+from __future__ import annotations
+
+from PIL import Image, ImageDraw
+
+CANVAS_W = 1280
+CANVAS_H = 720
+HEADER_H = 56
+ECON_H = 40
+RADAR_SIZE = 1024
+RADAR_SCALE = RADAR_SIZE / 1024  # 世界→像素后整体缩放
+
+COLOR_T = (255, 140, 0)
+COLOR_CT = (70, 130, 255)
+COLOR_DEAD = (120, 120, 120)
+COLOR_GOLD = (255, 215, 0)
+COLOR_STRIP = (30, 32, 40)
+COLOR_FEED_BG = (24, 26, 32)
+
+DOT_R = 9
+RING_R = DOT_R + 4
+
+_FONT = None
+
+
+def _font():
+    global _FONT
+    if _FONT is None:
+        try:
+            from PIL import ImageFont
+            _FONT = ImageFont.load_default(size=14)
+        except Exception:
+            _FONT = None
+    return _FONT
+
+
+def _to_radar_px(meta: dict, x: float, y: float) -> tuple[float, float]:
+    px = (x - meta["pos_x"]) / meta["scale"] * (meta["width"] / 1024)
+    py = (meta["pos_y"] - y) / meta["scale"] * (meta["height"] / 1024)
+    return px, py
+
+
+def render_frame(bg: Image.Image, meta: dict, state: dict, my_steamid: str | None = None) -> Image.Image:
+    """渲染单帧：雷达底图 + 播报叠层。state 结构见 tests/test_broadcast_frames.py。"""
+    img = Image.new("RGB", (CANVAS_W, CANVAS_H), (12, 13, 16))
+    draw = ImageDraw.Draw(img)
+
+    # 顶部比分条
+    draw.rectangle([0, 0, CANVAS_W, HEADER_H], fill=COLOR_STRIP)
+    font = _font()
+    round_no = state.get("round_no", 0)
+    score_text = f"R{round_no}   T {state.get('score_t', '0')} : {state.get('score_ct', '0')} CT"
+    draw.text((16, HEADER_H // 2 - 7), score_text, fill=(230, 230, 235), font=font)
+
+    # 左侧雷达
+    img.paste(bg, (0, HEADER_H))
+
+    # 玩家（雷达区内，y 需加 HEADER_H 偏移）
+    for p in state.get("players", []):
+        px, py = _to_radar_px(meta, float(p["x"]), float(p["y"]))
+        cx, cy = int(px), int(py) + HEADER_H
+        if not (0 <= cx < RADAR_SIZE and HEADER_H <= cy < HEADER_H + RADAR_SIZE):
+            continue
+        if p.get("alive", True):
+            color = COLOR_T if p.get("team") == "T" else COLOR_CT
+            draw.ellipse([cx - DOT_R, cy - DOT_R, cx + DOT_R, cy + DOT_R], fill=color)
+            name = str(p.get("name") or "")
+            if name:
+                draw.text((cx + DOT_R + 2, cy - 7), name[:10], fill=(235, 235, 235), font=font)
+            if my_steamid and p.get("steamid") == my_steamid:
+                draw.ellipse([cx - RING_R, cy - RING_R, cx + RING_R, cy + RING_R],
+                             outline=COLOR_GOLD, width=2)
+        else:
+            d = 7
+            draw.line([cx - d, cy - d, cx + d, cy + d], fill=COLOR_DEAD, width=3)
+            draw.line([cx - d, cy + d, cx + d, cy - d], fill=COLOR_DEAD, width=3)
+
+    # 右侧击杀条
+    feed_x = RADAR_SIZE + 8
+    draw.rectangle([feed_x, HEADER_H, CANVAS_W, CANVAS_H - ECON_H], fill=COLOR_FEED_BG)
+    y = HEADER_H + 12
+    for k in state.get("kills_recent", [])[-9:]:
+        hs = " HS" if k.get("headshot") else ""
+        line = f"{k.get('attacker','?')}  >{k.get('weapon','')}{hs}>  {k.get('victim','?')}"
+        draw.text((feed_x + 8, y), line[:34], fill=(210, 210, 215), font=font)
+        y += 22
+
+    # 底部经济条
+    draw.rectangle([0, CANVAS_H - ECON_H, CANVAS_W, CANVAS_H], fill=COLOR_STRIP)
+    t_money = sum(int(p.get("money") or 0) for p in state.get("players", []) if p.get("team") == "T")
+    ct_money = sum(int(p.get("money") or 0) for p in state.get("players", []) if p.get("team") == "CT")
+    draw.text((16, CANVAS_H - ECON_H + 11), f"T ${t_money}", fill=COLOR_T, font=font)
+    tw = draw.textlength(f"T ${t_money}", font=font)
+    draw.text((16 + tw + 24, CANVAS_H - ECON_H + 11), f"CT ${ct_money}", fill=COLOR_CT, font=font)
+    return img
