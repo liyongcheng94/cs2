@@ -64,6 +64,13 @@ def _to_radar_px(meta: dict, x: float, y: float) -> tuple[float, float]:
     return px, py
 
 
+def _layout() -> tuple[int, int, float]:
+    """(显示区边长 disp, 左偏移 x0, 缩放 scale)：雷达完整放进画布，不再裁切。"""
+    disp = CANVAS_H - HEADER_H
+    x0 = (CANVAS_W - disp) // 2
+    return disp, x0, disp / RADAR_SIZE
+
+
 def render_frame(bg: Image.Image, meta: dict, state: dict, my_steamid: str | None = None) -> Image.Image:
     """渲染单帧：雷达底图 + 播报叠层。state 结构见 tests/test_broadcast_frames.py。"""
     img = Image.new("RGB", (CANVAS_W, CANVAS_H), (12, 13, 16))
@@ -76,14 +83,15 @@ def render_frame(bg: Image.Image, meta: dict, state: dict, my_steamid: str | Non
     score_text = f"R{round_no}   T {state.get('score_t', '0')} : {state.get('score_ct', '0')} CT"
     draw.text((16, HEADER_H // 2 - 7), score_text, fill=(230, 230, 235), font=font)
 
-    # 左侧雷达
-    img.paste(bg, (0, HEADER_H))
+    # 雷达（等比缩放完整显示，居中）
+    disp, x0, scale = _layout()
+    img.paste(bg.resize((disp, disp)), (x0, HEADER_H))
 
-    # 玩家（雷达区内，y 需加 HEADER_H 偏移）
+    # 玩家（映射到画布坐标）
     for p in state.get("players", []):
         px, py = _to_radar_px(meta, float(p["x"]), float(p["y"]))
-        cx, cy = int(px), int(py) + HEADER_H
-        if not (0 <= cx < RADAR_SIZE and HEADER_H <= cy < HEADER_H + RADAR_SIZE):
+        cx, cy = int(x0 + px * scale), int(HEADER_H + py * scale)
+        if not (x0 <= cx < x0 + disp and HEADER_H <= cy < HEADER_H + disp):
             continue
         if p.get("alive", True):
             color = COLOR_T if p.get("team") == "T" else COLOR_CT
@@ -100,7 +108,7 @@ def render_frame(bg: Image.Image, meta: dict, state: dict, my_steamid: str | Non
             draw.line([cx - d, cy + d, cx + d, cy - d], fill=COLOR_DEAD, width=3)
 
     # 右侧击杀条
-    feed_x = RADAR_SIZE + 8
+    feed_x = x0 + disp + 8
     draw.rectangle([feed_x, HEADER_H, CANVAS_W, CANVAS_H - ECON_H], fill=COLOR_FEED_BG)
     y = HEADER_H + 12
     for k in state.get("kills_recent", [])[-9:]:

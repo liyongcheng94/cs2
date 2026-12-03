@@ -23,6 +23,7 @@ from app.services.broadcast_frames import (
     CANVAS_W,
     CANVAS_H,
     HEADER_H,
+    ECON_H,
     render_frame,
 )
 
@@ -53,9 +54,18 @@ def _state(players, kills=None, score=("7", "5")):
     }
 
 
-def _world_xy_for_px(px, py):
-    """把期望像素位置反推为世界坐标，便于精确断言。"""
+def _canvas_disp():
+    """雷达显示区边长与左偏移（与实现保持一致）。"""
+    return CANVAS_H - HEADER_H, (CANVAS_W - (CANVAS_H - HEADER_H)) // 2
+
+
+def _world_xy_for_px(cx, cy):
+    """把期望画布像素位置反推为世界坐标，便于精确断言。"""
     meta = _meta()
+    disp, x0 = _canvas_disp()
+    scale = disp / 1024
+    px = (cx - x0) / scale
+    py = (cy - HEADER_H) / scale
     wx = meta["pos_x"] + px / (SIZE / 1024) * meta["scale"]
     wy = meta["pos_y"] - py / (SIZE / 1024) * meta["scale"]
     return wx, wy
@@ -71,19 +81,19 @@ def test_canvas_size_and_layout_strips():
 
 
 def test_alive_player_draws_team_dot():
-    wx, wy = _world_xy_for_px(300, 300)
+    wx, wy = _world_xy_for_px(500, 500)
     players = [_player("s1", "甲", wx, wy, team="T")]
     img = render_frame(_bg(), _meta(), _state(players))
     # T 橙色圆点中心
-    assert img.getpixel((300, 300 + HEADER_H)) == (255, 140, 0)
+    assert img.getpixel((500, 500)) == (255, 140, 0)
 
 
 def test_dead_player_draws_gray_cross_not_dot():
-    wx, wy = _world_xy_for_px(300, 300)
+    wx, wy = _world_xy_for_px(500, 500)
     players = [_player("s1", "甲", wx, wy, team="CT", alive=False, health=0)]
     img = render_frame(_bg(), _meta(), _state(players))
-    assert img.getpixel((300, 300 + HEADER_H)) != (70, 130, 255)  # 无 CT 蓝点
-    assert img.getpixel((300, 300 + HEADER_H)) == (120, 120, 120)  # 灰叉中心
+    assert img.getpixel((500, 500)) != (70, 130, 255)  # 无 CT 蓝点
+    assert img.getpixel((500, 500)) == (120, 120, 120)  # 灰叉中心
 
 
 def test_my_player_gets_gold_ring():
@@ -91,7 +101,7 @@ def test_my_player_gets_gold_ring():
     players = [_player("me", "will.li", wx, wy, team="T")]
     img = render_frame(_bg(), _meta(), _state(players), my_steamid="me")
     # 金色描边：圆点正上方半径+3 处
-    assert img.getpixel((400, 400 + HEADER_H - 13)) == (255, 215, 0)
+    assert img.getpixel((400, 400 - 13)) == (255, 215, 0)
 
 
 def test_kill_feed_without_kills_ok():
@@ -104,3 +114,16 @@ def test_kill_feed_draws_entries():
     img = render_frame(_bg(), _meta(), _state([], kills=kills))
     # 击杀条背景（右侧栏）应为 (24,26,32)
     assert img.getpixel((CANVAS_W - 30, HEADER_H + 30)) == (24, 26, 32)
+
+
+def test_full_map_visible_bottom_site():
+    """雷达必须完整显示（缩放适配 664px 显示区），下包点不可被裁掉。"""
+    from app.services.broadcast_frames import render_frame
+
+    # 画布内贴近显示区底部的点（下包点方向）
+    cy = CANVAS_H - ECON_H - 10
+    cx = CANVAS_W // 2 + 100
+    wx, wy = _world_xy_for_px(cx, cy)
+    players = [_player("s1", "甲", wx, wy, team="T")]
+    img = render_frame(_bg(), _meta(), _state(players), my_steamid=None)
+    assert img.getpixel((cx, cy)) == (255, 140, 0), "雷达底部点位被裁切"
