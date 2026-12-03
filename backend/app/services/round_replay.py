@@ -23,9 +23,23 @@ def extract_round_replay(
     from awpy import Demo
 
     demo = Demo(path=dem_path)
-    ticks = demo.ticks
+    # awpy 3.3：ticks 是方法（逐玩家 tick 帧）；旧版/测试 mock 可能是属性 DataFrame
+    raw_ticks = demo.ticks
+    ticks = raw_ticks() if callable(raw_ticks) else raw_ticks
     if ticks is None or ticks.height == 0:
         return _empty(round_num, demo.header.get("map_name", ""))
+    players_info = demo.players  # steamid/name/side
+    name_by_sid: dict[int, str] = {}
+    side_by_sid: dict[int, str] = {}
+    try:
+        players_rows = players_info.to_dicts() if players_info is not None else []
+    except Exception:
+        players_rows = []
+    for row in players_rows if isinstance(players_rows, list) else []:
+        sid = int(row.get("steamid") or 0)
+        if sid:
+            name_by_sid[sid] = str(row.get("name") or "")
+            side_by_sid[sid] = str(row.get("side") or "")
 
     rounds = demo.rounds
     target = rounds.filter(pl.col("round_num") == round_num)
@@ -39,6 +53,8 @@ def extract_round_replay(
     # 采样 tick 列表
     sample_ticks = list(range(start_tick, end_tick + 1, step))
     tick_df = ticks.filter(pl.col("tick").is_in(sample_ticks) & (pl.col("steamid") != 0))
+    # awpy 3.3 tick 列名是大写 X/Y/Z、health；steamid 是 u64
+    tick_df = tick_df.rename({"X": "x", "Y": "y", "Z": "z", "health": "hp"}) if "X" in tick_df.columns else tick_df
 
     # 只保留存活玩家帧的关键字段
     frames: list[dict] = []
@@ -50,8 +66,10 @@ def extract_round_replay(
             "tick": st,
             "players": [
                 {
-                    "name": row["name"], "x": round(row["x"], 1), "y": round(row["y"], 1),
-                    "z": round(row["z"], 1), "side": row.get("side"), "hp": row.get("hp"),
+                    "name": name_by_sid.get(int(row.get("steamid") or 0), ""),
+                    "x": round(row["x"], 1), "y": round(row["y"], 1),
+                    "z": round(row["z"], 1), "side": side_by_sid.get(int(row.get("steamid") or 0)),
+                    "hp": row.get("hp"),
                     "weapon": row.get("weapon_name") or row.get("active_weapon_name") or "",
                 }
                 for row in frame_players.to_dicts()
