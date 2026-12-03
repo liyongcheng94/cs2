@@ -17,16 +17,26 @@ from PIL import Image
 SAMPLE_TICKS = 64  # 每秒 1 帧采样，encode 时 10fps → 约 2.5 倍速集锦节奏
 FRAME_PREFIX = "f_"
 
+_SIDE_NORM = {"t": "T", "terrorist": "T", "ct": "CT",
+              "counter-terrorist": "CT", "counterterrorist": "CT"}
+
+
+def _norm_side(v: Any) -> str:
+    """awpy 3.3 side/winner_side 全名 → T/CT。"""
+    if v is None:
+        return ""
+    return _SIDE_NORM.get(str(v).strip().lower(), "")
+
 
 def _round_score_prefix(rounds: pl.DataFrame, round_no: int) -> tuple[int, int]:
     """回合计前 T/CT 各胜多少回合。"""
     t = ct = 0
     prior = rounds.filter(pl.col("round_num") < round_no)
     for row in prior.to_dicts():
-        w = str(row.get("winner_side") or "")
-        if w == "t":
+        w = _norm_side(row.get("winner_side"))
+        if w == "T":
             t += 1
-        elif w == "ct":
+        elif w == "CT":
             ct += 1
     return t, ct
 
@@ -58,7 +68,7 @@ def build_clip_frames(
             sid = int(row.get("steamid") or 0)
             if sid:
                 name_by_sid[sid] = str(row.get("name") or "")
-                side_by_sid[sid] = str(row.get("side") or "")
+                side_by_sid[sid] = _norm_side(row.get("side"))
     except Exception:
         pass
     team_num_by_sid: dict[int, str] = {}

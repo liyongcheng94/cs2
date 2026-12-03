@@ -85,3 +85,19 @@ def test_encode_video(tmp_path):
     mp4 = tmp_path / "clip.mp4"
     encode_video(fd, mp4, fps=10)
     assert mp4.exists() and mp4.stat().st_size > 0
+
+
+def test_side_normalization_full_names(tmp_path):
+    """awpy 3.3 winner_side/side 是全名（counter-terrorist/terrorist），必须归一为 T/CT。"""
+    from app.services.broadcast_render import _norm_side, _round_score_prefix
+
+    assert _norm_side("counter-terrorist") == "CT"
+    assert _norm_side("terrorist") == "T"
+    assert _norm_side("ct") == "CT"
+    assert _norm_side(None) == ""
+    rounds = pl.DataFrame([
+        {"round_num": 1, "start_tick": 0, "official_end_tick": 64, "winner_side": "counter-terrorist"},
+        {"round_num": 2, "start_tick": 64, "official_end_tick": 128, "winner_side": "terrorist"},
+        {"round_num": 3, "start_tick": 128, "official_end_tick": 256, "winner_side": "terrorist"},
+    ])
+    assert _round_score_prefix(rounds, 3) == (1, 1)
