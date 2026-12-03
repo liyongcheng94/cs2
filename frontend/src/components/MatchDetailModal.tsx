@@ -9,6 +9,7 @@ import type { FourDimAnalysisShape, MatchDetail } from "../types";
 import { DeathScatter } from "./DeathScatter";
 import { UtilityScatter } from "./UtilityScatter";
 import { DuelHeatmap } from "./DuelHeatmap";
+import { BroadcastClip } from "./BroadcastClip";
 import { PerfectAnalysis } from "./PerfectAnalysis";
 
 const { Text } = Typography;
@@ -165,6 +166,7 @@ function Inner({ detail }: { detail: MatchDetail }) {
 
       <Tabs
         items={[
+          { key: "broadcast", label: "导播剪辑", children: <BroadcastClip matchId={m.id} /> },
           { key: "perfect", label: "完整分析", children: <PerfectAnalysis matchId={m.id} /> },
           { key: "overall", label: "综合数据", children: <OverallTab detail={detail} /> },
           { key: "duels", label: "对枪矩阵", children: <DuelHeatmap analysis={detail.analysis} /> },
