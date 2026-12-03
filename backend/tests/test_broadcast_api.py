@@ -136,3 +136,33 @@ def test_video_404_when_missing(client, monkeypatch, tmp_path):
     mid = _mk_match(client, match_id="PVP@333", with_payload=False)
     v = client.get(f"/api/matches/{mid}/broadcast/video")
     assert v.status_code == 404
+
+
+def test_create_broadcast_kicks_execution(client):
+    """POST /broadcast 202 后必须真正调度执行（此前只建 pending 行没人跑）。"""
+    import app.services.task_manager as tm
+    from app.models import Task
+
+    async def fake_run(task_id):
+        with tm.session_factory() as s:
+            t = s.get(Task, task_id)
+            t.status = "success"
+            t.result = {"video": "x.mp4"}
+            s.add(t)
+            s.commit()
+        return t
+
+    orig = tm.run_task
+    tm.run_task = fake_run
+    try:
+        mid = _mk_match(client, match_id="PVP@999", demo_status="analyzed", with_payload=False)
+        r = client.post(f"/api/matches/{mid}/broadcast")
+        assert r.status_code == 202
+        tid = r.json()["task_id"]
+        from sqlmodel import Session
+        from app.database import get_engine
+        with Session(get_engine()) as s:
+            t = s.get(Task, tid)
+            assert t.status == "success", f"后台执行未触发，任务停在 {t.status}"
+    finally:
+        tm.run_task = orig

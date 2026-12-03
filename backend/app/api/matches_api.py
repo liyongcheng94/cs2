@@ -1,7 +1,8 @@
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+import asyncio
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException
 from sqlmodel import select
 
 from ..database import SessionDep, session_factory
@@ -332,7 +333,7 @@ def match_perfect(match_id: int, side: str = "ALL", session: SessionDep = None, 
 
 
 @router.post("/{match_id}/broadcast", status_code=202)
-def create_broadcast(match_id: int, session: SessionDep = None, user: CurrentUser = None) -> dict:
+def create_broadcast(match_id: int, background_tasks: BackgroundTasks, session: SessionDep = None, user: CurrentUser = None) -> dict:
     """创建导播剪辑任务（后台渲染关键回合 mp4）。"""
     from ..services.broadcast_handler import video_path
     from ..services.task_manager import create_task
@@ -343,6 +344,12 @@ def create_broadcast(match_id: int, session: SessionDep = None, user: CurrentUse
     if m.demo_status not in ("downloaded", "analyzed"):
         raise HTTPException(409, f"demo 不可用（{m.demo_status}），请先下载")
     task = create_task(session, "broadcast", {"match_pk": match_id}, user_id=user.id)
+    from ..services.task_manager import run_task
+
+    def _kick(task_id: int) -> None:
+        asyncio.run(run_task(task_id))
+
+    background_tasks.add_task(_kick, task.id)
     return {"task_id": task.id, "status": task.status, "video": video_path(match_id).name}
 
 
