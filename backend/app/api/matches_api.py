@@ -329,3 +329,55 @@ def match_perfect(match_id: int, side: str = "ALL", session: SessionDep = None, 
     return res.model_dump()
 
 
+
+
+@router.post("/{match_id}/broadcast", status_code=202)
+def create_broadcast(match_id: int, session: SessionDep = None, user: CurrentUser = None) -> dict:
+    """创建导播剪辑任务（后台渲染关键回合 mp4）。"""
+    from ..services.broadcast_handler import video_path
+    from ..services.task_manager import create_task
+
+    m = session.get(Match, match_id)
+    if not m or not session.exec(_scoped(select(Match).where(Match.id == match_id), user)).first():
+        raise HTTPException(404, "对局不存在")
+    if m.demo_status not in ("downloaded", "analyzed"):
+        raise HTTPException(409, f"demo 不可用（{m.demo_status}），请先下载")
+    task = create_task(session, "broadcast", {"match_pk": match_id}, user_id=user.id)
+    return {"task_id": task.id, "status": task.status, "video": video_path(match_id).name}
+
+
+@router.get("/{match_id}/broadcast")
+def broadcast_status(match_id: int, session: SessionDep = None, user: CurrentUser = None) -> dict:
+    """查询该对局最新导播剪辑任务状态。"""
+    from ..models import Task
+    from ..services.broadcast_handler import video_path
+
+    m = session.get(Match, match_id)
+    if not m or not session.exec(_scoped(select(Match).where(Match.id == match_id), user)).first():
+        raise HTTPException(404, "对局不存在")
+    stmt = (
+        select(Task)
+        .where(Task.type == "broadcast")
+        .order_by(Task.created_at.desc())
+    )
+    for t in session.exec(stmt).all():
+        if (t.payload or {}).get("match_pk") == match_id:
+            return {"task_id": t.id, "status": t.status, "error": t.error,
+                    "result": t.result, "video": video_path(match_id).name}
+    return {"status": "none", "video": video_path(match_id).name}
+
+
+@router.get("/{match_id}/broadcast/video")
+def broadcast_video(match_id: int, session: SessionDep = None, user: CurrentUser = None):
+    """鉴权流式播放导播剪辑成片。"""
+    from fastapi.responses import FileResponse
+
+    from ..services.broadcast_handler import video_path
+
+    m = session.get(Match, match_id)
+    if not m or not session.exec(_scoped(select(Match).where(Match.id == match_id), user)).first():
+        raise HTTPException(404, "对局不存在")
+    vp = video_path(match_id)
+    if not vp.exists():
+        raise HTTPException(404, "成片尚未生成")
+    return FileResponse(vp, media_type="video/mp4", filename=vp.name)

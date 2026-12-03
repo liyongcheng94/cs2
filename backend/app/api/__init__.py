@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from . import auth_api, bili_api, chat_api, health, matches_api, profile_api, settings_api, tasks_api, wanmei_api
-from ..services import bili_learn, demo_analyze, demo_fetch, moments, training, wanmei_sync, weekly
+from ..services import bili_learn, broadcast_handler, demo_analyze, demo_fetch, moments, training, wanmei_sync, weekly
 
 wanmei_sync.register()
 demo_analyze.register()
@@ -10,6 +10,7 @@ moments.register()
 weekly.register()
 training.register()
 demo_fetch.register()
+broadcast_handler.register()
 
 api_router = APIRouter()
 api_router.include_router(health.router)
