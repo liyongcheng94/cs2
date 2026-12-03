@@ -11,6 +11,8 @@
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from PIL import Image, ImageDraw
 
 CANVAS_W = 1280
@@ -36,11 +38,23 @@ _FONT = None
 def _font():
     global _FONT
     if _FONT is None:
-        try:
-            from PIL import ImageFont
+        from PIL import ImageFont
+        for size in (14, 16):
+            for cand in (
+                "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",  # 镜像内 apt fonts-wqy-microhei
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            ):
+                if Path(cand).exists():
+                    try:
+                        _FONT = ImageFont.truetype(cand, size)
+                        break
+                    except Exception:
+                        continue
+            if _FONT is not None:
+                break
+        if _FONT is None:
             _FONT = ImageFont.load_default(size=14)
-        except Exception:
-            _FONT = None
     return _FONT
 
 
