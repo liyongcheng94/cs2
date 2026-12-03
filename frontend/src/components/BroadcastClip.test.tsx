@@ -57,7 +57,7 @@ describe("BroadcastClip", () => {
       },
       { timeout: 3000 },
     );
-    expect(mockPost).toHaveBeenCalledWith("/api/matches/42/broadcast");
+    expect(mockPost).toHaveBeenCalledWith("/matches/42/broadcast");
   });
 
   it("场景3：failed 显示错误与重试", async () => {

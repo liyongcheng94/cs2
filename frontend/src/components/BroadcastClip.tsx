@@ -17,7 +17,7 @@ export function BroadcastClip({ matchId, pollMs = 2000 }: { matchId: number; pol
 
   const refresh = useCallback(async () => {
     try {
-      setSt(await apiGet<BroadcastStatus>(`/api/matches/${matchId}/broadcast`));
+      setSt(await apiGet<BroadcastStatus>(`/matches/${matchId}/broadcast`));
     } catch {
       setSt({ status: "none" });
     }
@@ -44,7 +44,7 @@ export function BroadcastClip({ matchId, pollMs = 2000 }: { matchId: number; pol
   const create = async () => {
     setCreating(true);
     try {
-      await apiPost(`/api/matches/${matchId}/broadcast`);
+      await apiPost(`/matches/${matchId}/broadcast`);
       setSt({ status: "pending" });
     } catch (e) {
       setSt({ status: "failed", error: e instanceof Error ? e.message : String(e) });
